@@ -186,3 +186,5 @@ tänder
 full
 tom
 rom
+tryck
+lätt
