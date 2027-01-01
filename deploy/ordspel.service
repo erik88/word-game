@@ -7,8 +7,7 @@ Wants=network-online.target
 Type=simple
 User=ordspel
 Group=ordspel
-StateDirectory=ordspel
-WorkingDirectory=/var/lib/ordspel
+WorkingDirectory=/opt/ordspel
 ExecStart=/opt/ordspel/bin/ordspel
 
 # Configuration (override via `sudo systemctl edit ordspel`)
@@ -23,26 +22,40 @@ Restart=on-failure
 RestartSec=3
 TimeoutStopSec=10
 
-# Resource & Security Hardening
+# Resource Limits
+MemoryHigh=128M
+MemoryMax=256M
+TasksMax=128
+CPUQuota=100%
+LimitNOFILE=4096
+
+# Security Hardening
 NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
 PrivateDevices=true
+PrivateUsers=true
 ProtectKernelTunables=true
 ProtectKernelModules=true
+ProtectKernelLogs=true
 ProtectControlGroups=true
 ProtectClock=true
 ProtectHostname=true
+ProtectProc=invisible
+ProcSubset=pid
 RestrictNamespaces=true
 RestrictRealtime=true
 RestrictSUIDSGID=true
+RestrictAddressFamilies=AF_INET AF_INET6
 LockPersonality=true
 MemoryDenyWriteExecute=true
 CapabilityBoundingSet=
 AmbientCapabilities=
 SystemCallArchitectures=native
-LimitNOFILE=4096
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+UMask=0077
 
 [Install]
 WantedBy=multi-user.target
