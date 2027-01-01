@@ -1,0 +1,48 @@
+[Unit]
+Description=Ordspel Multiplayer Web Server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ordspel
+Group=ordspel
+StateDirectory=ordspel
+WorkingDirectory=/var/lib/ordspel
+ExecStart=/opt/ordspel/bin/ordspel
+
+# Configuration (override via `sudo systemctl edit ordspel`)
+Environment=BIND_ADDR=127.0.0.1:3000
+Environment=RUST_LOG=info
+Environment=EMPTY_ROOM_TTL_SECS=900
+Environment=INACTIVE_ROOM_TTL_SECS=14400
+# Optional custom word list (plain text or JSON array):
+# Environment=WORDS_FILE=/etc/ordspel/words.txt
+
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=10
+
+# Resource & Security Hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+LimitNOFILE=4096
+
+[Install]
+WantedBy=multi-user.target

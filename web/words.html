@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#f6f4ef">
+  <title>Ordlista — Ordspel</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='2' width='13' height='13' rx='3' fill='%232563eb'/%3E%3Crect x='17' y='2' width='13' height='13' rx='3' fill='%23dc2626'/%3E%3Crect x='2' y='17' width='13' height='13' rx='3' fill='%2316a34a'/%3E%3Crect x='17' y='17' width='13' height='13' rx='3' fill='%2318181b'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/style.css">
+  <style>
+    .words-page {
+      max-width: 960px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 1rem 0.85rem 2.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+    }
+
+    .words-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem 1rem;
+    }
+
+    .words-header-left {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .words-title {
+      margin: 0;
+      font-size: clamp(1.35rem, 4vw, 1.75rem);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .words-count {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .words-toolbar {
+      padding: 0.85rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.7rem;
+    }
+
+    .search-row {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .search-input {
+      width: 100%;
+      padding-right: 2.4rem;
+    }
+
+    .search-clear {
+      position: absolute;
+      right: 0.45rem;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.95rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .search-clear:hover {
+      background: var(--bg-subtle);
+      color: var(--text);
+    }
+
+    .letter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.3rem;
+    }
+
+    .letter-btn {
+      border: 1px solid var(--border-strong);
+      background: var(--surface-paper);
+      color: var(--text);
+      border-radius: 6px;
+      padding: 0.24rem 0.52rem;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      line-height: 1.2;
+      transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+    }
+
+    .letter-btn:hover {
+      background: var(--bg-subtle);
+    }
+
+    .letter-btn.is-active {
+      background: var(--text);
+      border-color: var(--text);
+      color: #ffffff;
+    }
+
+    .words-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+      gap: 0.45rem;
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .word-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.55rem 0.65rem;
+      text-align: center;
+      font-weight: 700;
+      font-size: 0.98rem;
+      word-break: break-word;
+    }
+
+    .words-empty {
+      padding: 2rem 1rem;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.95rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <main class="words-page">
+      <header class="words-header">
+        <div class="words-header-left">
+          <a href="/" class="btn btn-secondary btn-sm">← Tillbaka</a>
+          <h1 class="words-title">Ordlista</h1>
+        </div>
+        <span id="words-count" class="words-count">Hämtar ordlista...</span>
+      </header>
+
+      <section class="card words-toolbar" aria-label="Filtrera ord">
+        <div class="search-row">
+          <input
+            id="word-filter"
+            type="search"
+            class="text-input search-input"
+            placeholder="Filtrera ord..."
+            autocomplete="off"
+            spellcheck="false"
+            aria-label="Filtrera ord"
+          >
+          <button
+            type="button"
+            id="btn-clear-filter"
+            class="search-clear hidden"
+            aria-label="Rensa filter"
+            title="Rensa filter"
+          >
+            ✕
+          </button>
+        </div>
+        <div id="letter-bar" class="letter-bar" role="group" aria-label="Filtrera på begynnelsebokstav"></div>
+      </section>
+
+      <ul id="words-grid" class="words-grid" aria-live="polite"></ul>
+      <p id="words-empty" class="card words-empty hidden">Inga ord matchade filtret.</p>
+    </main>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const filterInput = document.getElementById("word-filter");
+      const clearBtn = document.getElementById("btn-clear-filter");
+      const letterBar = document.getElementById("letter-bar");
+      const wordsGrid = document.getElementById("words-grid");
+      const wordsEmpty = document.getElementById("words-empty");
+      const wordsCount = document.getElementById("words-count");
+
+      let allWords = [];
+      let selectedLetter = "";
+
+      function firstLetter(word) {
+        return word.trim().slice(0, 1).toLocaleUpperCase("sv-SE");
+      }
+
+      function renderLetterBar() {
+        const letters = Array.from(new Set(allWords.map(firstLetter)))
+          .filter(Boolean)
+          .sort((a, b) => a.localeCompare(b, "sv-SE"));
+
+        letterBar.replaceChildren();
+
+        const makeBtn = (value, label) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "letter-btn" + (selectedLetter === value ? " is-active" : "");
+          btn.textContent = label;
+          btn.setAttribute("aria-pressed", String(selectedLetter === value));
+          btn.addEventListener("click", () => {
+            selectedLetter = selectedLetter === value ? "" : value;
+            renderLetterBar();
+            renderWords();
+          });
+          return btn;
+        };
+
+        letterBar.appendChild(makeBtn("", "Alla"));
+        for (const ch of letters) {
+          letterBar.appendChild(makeBtn(ch, ch));
+        }
+      }
+
+      function renderWords() {
+        const query = filterInput.value.trim().toLocaleLowerCase("sv-SE");
+        clearBtn.classList.toggle("hidden", query.length === 0);
+
+        const filtered = allWords.filter((word) => {
+          if (selectedLetter && firstLetter(word) !== selectedLetter) {
+            return false;
+          }
+          if (query && !word.toLocaleLowerCase("sv-SE").includes(query)) {
+            return false;
+          }
+          return true;
+        });
+
+        if (filtered.length === allWords.length) {
+          wordsCount.textContent = `${allWords.length} ord`;
+        } else {
+          wordsCount.textContent = `Visar ${filtered.length} av ${allWords.length} ord`;
+        }
+
+        wordsGrid.replaceChildren();
+        const frag = document.createDocumentFragment();
+        for (const word of filtered) {
+          const li = document.createElement("li");
+          li.className = "word-item";
+          li.textContent = word;
+          frag.appendChild(li);
+        }
+        wordsGrid.appendChild(frag);
+        wordsEmpty.classList.toggle("hidden", filtered.length > 0);
+      }
+
+      filterInput.addEventListener("input", renderWords);
+      clearBtn.addEventListener("click", () => {
+        filterInput.value = "";
+        renderWords();
+        filterInput.focus();
+      });
+
+      async function loadWords() {
+        try {
+          const res = await fetch("/api/words", { cache: "no-store" });
+          if (!res.ok) throw new Error("Kunde inte hämta ordlistan");
+          const data = await res.json();
+          allWords = Array.isArray(data.words)
+            ? [...data.words].sort((a, b) => a.localeCompare(b, "sv-SE"))
+            : [];
+          renderLetterBar();
+          renderWords();
+        } catch {
+          wordsCount.textContent = "Kunde inte hämta ordlistan.";
+        }
+      }
+
+      loadWords();
+    })();
+  </script>
+</body>
+</html>

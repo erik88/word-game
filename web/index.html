@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#f6f4ef">
+  <title>Ordspel — Svenskt lagspel</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='2' width='13' height='13' rx='3' fill='%232563eb'/%3E%3Crect x='17' y='2' width='13' height='13' rx='3' fill='%23dc2626'/%3E%3Crect x='2' y='17' width='13' height='13' rx='3' fill='%2316a34a'/%3E%3Crect x='17' y='17' width='13' height='13' rx='3' fill='%2318181b'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Toast Container -->
+    <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+    <!-- Brief Start-of-Round Team Reminder Popup (auto-dismisses after 3.5s) -->
+    <div id="team-intro-popup" class="team-intro-popup hidden" role="status" aria-live="polite"></div>
+
+    <!-- Brief Clue Announcement Popup (holds 2s, then flies into header) -->
+    <div id="clue-intro-popup" class="clue-intro-popup hidden" role="status" aria-live="polite"></div>
+
+    <!-- ========================================================= -->
+    <!-- LANDING VIEW (STARTSIDA)                                  -->
+    <!-- ========================================================= -->
+    <main id="view-landing" class="view view-landing">
+      <div class="landing-wrap">
+        <header class="brand-header">
+          <h1 class="brand-title">Ordspel</h1>
+        </header>
+
+        <!-- Auto-reconnect notice (only shown when resuming /room/CODE) -->
+        <div id="landing-reconnecting" class="info-banner hidden" role="status">
+          <span class="spinner" aria-hidden="true"></span>
+          <span id="landing-reconnecting-text">Återansluter till rum...</span>
+        </div>
+
+        <section class="card landing-card" aria-label="Starta eller gå med i spel">
+          <!-- Display Name -->
+          <div class="field-group">
+            <label for="input-name" class="field-label">Ditt namn</label>
+            <input
+              id="input-name"
+              type="text"
+              class="text-input"
+              placeholder="T.ex. Anna"
+              maxlength="24"
+              autocomplete="nickname"
+              enterkeyhint="done"
+            >
+          </div>
+
+          <!-- Mode Tabs -->
+          <div class="segmented-tabs" role="tablist" aria-label="Skapa eller gå med i rum">
+            <button
+              type="button"
+              id="tab-create"
+              class="seg-tab is-active"
+              role="tab"
+              aria-selected="true"
+              aria-controls="panel-create"
+            >
+              Skapa rum
+            </button>
+            <button
+              type="button"
+              id="tab-join"
+              class="seg-tab"
+              role="tab"
+              aria-selected="false"
+              aria-controls="panel-join"
+            >
+              Gå med i rum
+            </button>
+          </div>
+
+          <!-- Create Panel -->
+          <form id="panel-create" class="tab-panel" role="tabpanel" aria-labelledby="tab-create">
+            <button type="submit" id="btn-create-room" class="btn btn-primary btn-lg btn-block">
+              Skapa nytt rum
+            </button>
+          </form>
+
+          <!-- Join Panel -->
+          <form id="panel-join" class="tab-panel hidden" role="tabpanel" aria-labelledby="tab-join">
+            <div class="field-group">
+              <label for="input-room-code" class="field-label">Rumskod (4 tecken)</label>
+              <input
+                id="input-room-code"
+                type="text"
+                class="text-input code-input"
+                placeholder="ABCD"
+                maxlength="4"
+                autocomplete="off"
+                autocapitalize="characters"
+                spellcheck="false"
+                enterkeyhint="go"
+              >
+            </div>
+
+            <button type="submit" id="btn-join-room" class="btn btn-primary btn-lg btn-block">
+              Gå med
+            </button>
+          </form>
+        </section>
+
+        <!-- Rules Accordion -->
+        <details class="card rules-card" open>
+          <summary class="rules-summary">
+            <span class="rules-summary-title">Regler &amp; så funkar det</span>
+            <span class="rules-chevron" aria-hidden="true">▾</span>
+          </summary>
+          <div class="rules-body">
+            <p>
+              I varje omgång visas <strong>25 ord</strong> på spelplanen. Spelarna delas in i lag där varje lag har en eller flera <strong>lagledare</strong> och <strong>spelare</strong>.
+            </p>
+            <ul class="rules-list">
+              <li>
+                <strong>Ledtråd muntligt:</strong> Endast lagledare ser färgen på alla ord. Lagledaren säger <em>ett</em> ord (som inte finns på spelplanen) samt hur många ord ledtråden gäller.
+              </li>
+              <li>
+                <strong>Välj er egen färg:</strong> Lagets spelare klickar på ord ett i taget. Träffar ni ert eget lags färg får ni fortsätta eller avsluta turen — träffar ni en annan färg går turen vidare. Blått lag börjar, och laget som först hittar alla sina ord vinner.
+              </li>
+              <li>
+                <strong>Undvik svart:</strong> Det <strong>svarta ordet</strong> slår ut ert lag direkt.
+              </li>
+            </ul>
+            <p class="rules-meta" id="landing-word-count">Hämtar ordlista...</p>
+          </div>
+        </details>
+      </div>
+    </main>
+
+    <!-- ========================================================= -->
+    <!-- LOBBY VIEW (RUM / LAGVAL)                                 -->
+    <!-- ========================================================= -->
+    <main id="view-lobby" class="view view-lobby hidden">
+      <div class="lobby-wrap">
+        <!-- Lobby Top Header -->
+        <header class="card lobby-header">
+          <div class="lobby-header-main">
+            <div class="room-code-block">
+              <span class="room-code-label">Rumskod</span>
+              <div class="room-code-row">
+                <strong id="lobby-room-code" class="room-code-big">----</strong>
+                <span id="lobby-conn-pill" class="conn-pill conn-connected">
+                  <span class="conn-dot"></span>
+                  <span class="conn-text">Ansluten</span>
+                </span>
+              </div>
+            </div>
+
+            <div class="lobby-header-actions">
+              <button type="button" id="btn-copy-code" class="btn btn-secondary btn-sm">
+                Kopiera kod
+              </button>
+              <button type="button" id="btn-copy-link" class="btn btn-secondary btn-sm">
+                Kopiera länk
+              </button>
+              <button type="button" id="btn-lobby-leave" class="btn btn-ghost-danger btn-sm">
+                Lämna rum
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <!-- Team Columns -->
+        <section id="lobby-teams-grid" class="teams-grid teams-2" aria-label="Lagindelning">
+          <!-- Populated dynamically -->
+        </section>
+
+        <!-- Spectators / Unassigned Strip -->
+        <section class="card spectator-strip" aria-label="Åskådare och ej tilldelade">
+          <div class="spectator-header">
+            <div class="spectator-title-wrap">
+              <h2 class="spectator-title">Åskådare / utan lag</h2>
+              <span id="lobby-spectator-count" class="badge badge-neutral">0</span>
+            </div>
+            <button type="button" id="btn-become-spectator" class="btn btn-secondary btn-sm">
+              Bli åskådare
+            </button>
+          </div>
+          <div id="lobby-spectators-list" class="spectator-list"></div>
+        </section>
+
+        <!-- Lobby Settings Section -->
+        <section class="card lobby-settings-card" aria-label="Inställningar">
+          <div class="lobby-settings-header">
+            <h2 class="spectator-title">Inställningar</h2>
+          </div>
+
+          <div class="lobby-settings-row">
+            <div class="lobby-setting-item">
+              <span class="setting-label">Spelläge:</span>
+              <div id="lobby-team-count-host" class="mini-segmented hidden" role="group" aria-label="Antal lag">
+                <button type="button" class="mini-seg-btn" data-set-team-count="2">2 lag</button>
+                <button type="button" class="mini-seg-btn" data-set-team-count="3">3 lag</button>
+              </div>
+              <span id="lobby-team-count-badge" class="badge badge-neutral hidden">2 lag</span>
+            </div>
+          </div>
+
+          <div class="lobby-options-bar">
+            <div id="lobby-options-host" class="lobby-options-list hidden" aria-label="Ändra rumsinställningar">
+              <div class="option-group">
+                <label class="option-check">
+                  <input type="checkbox" id="lobby-opt-written-clues">
+                  <span>Lagledare skriver ledtråd i appen</span>
+                </label>
+                <div id="lobby-opt-clue-approval-wrap" class="option-sub is-disabled">
+                  <label class="option-check">
+                    <input type="checkbox" id="lobby-opt-clue-approval" disabled>
+                    <span>Kräv godkännande av motståndarnas lagledare</span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="option-group">
+                <label class="option-check">
+                  <input type="checkbox" id="lobby-opt-clue-count">
+                  <span>Lagledare anger antal ord i appen</span>
+                </label>
+                <div id="lobby-opt-limit-guesses-wrap" class="option-sub is-disabled">
+                  <label class="option-check">
+                    <input type="checkbox" id="lobby-opt-limit-guesses" disabled>
+                    <span>Begränsa gissningar till max det antalet ord</span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="option-group">
+                <label class="option-check">
+                  <input type="checkbox" id="lobby-opt-turn-timer">
+                  <span>Timer för lagets tur (ledtråd + gissningar)</span>
+                </label>
+                <div id="lobby-opt-timer-mins-wrap" class="option-sub option-timer-row is-disabled">
+                  <label for="lobby-opt-turn-timer-mins" class="option-timer-label">Tid per tur:</label>
+                  <input
+                    type="number"
+                    id="lobby-opt-turn-timer-mins"
+                    class="timer-mins-input"
+                    min="1"
+                    max="60"
+                    value="5"
+                    disabled
+                  >
+                  <span class="option-timer-unit">min</span>
+                </div>
+              </div>
+            </div>
+            <div id="lobby-options-readonly" class="lobby-options-readonly hidden"></div>
+          </div>
+        </section>
+
+        <!-- Start Game Bar -->
+        <section class="card lobby-footer" aria-label="Starta spel">
+          <div id="lobby-start-hints" class="start-hints"></div>
+          <div class="lobby-start-actions">
+            <button type="button" id="btn-start-game" class="btn btn-primary btn-lg hidden">
+              Starta spel
+            </button>
+            <p id="lobby-waiting-host" class="waiting-host-note hidden">
+              Väntar på att värden startar spelet...
+            </p>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- ========================================================= -->
+    <!-- GAME VIEW (SPELPLAN) — Single bar + full-screen 5x5 board -->
+    <!-- ========================================================= -->
+    <main id="view-game" class="view view-game hidden">
+      <div class="game-wrap">
+        <!-- Single Slim Status Bar (always shows whose turn it is) -->
+        <header id="turn-banner" class="game-bar theme-neutral" aria-live="polite">
+          <div class="game-bar-left">
+            <h2 id="turn-banner-title" class="game-bar-turn"></h2>
+          </div>
+
+          <div id="game-bar-clue" class="game-bar-clue hidden" aria-label="Ledtråd"></div>
+
+          <div id="game-scoreboard" class="game-bar-scores" aria-label="Kvarvarande ord per lag">
+            <!-- Populated dynamically -->
+          </div>
+
+          <span id="game-timer-pill" class="game-timer-pill hidden" title="Återstående tid för lagets tur"></span>
+
+          <div class="game-bar-right">
+            <div id="turn-banner-actions" class="game-bar-actions"></div>
+            <button
+              type="button"
+              id="btn-dev-toggle"
+              class="game-bar-dev-btn hidden"
+              title="Växla lag/roll (DEV)"
+              aria-expanded="false"
+              aria-controls="dev-bar"
+            >
+              DEV
+            </button>
+            <button
+              type="button"
+              id="btn-open-game-menu"
+              class="game-bar-menu-btn"
+              title="Meny, spelare och inställningar"
+              aria-label="Öppna spelmeny"
+            >
+              <span id="game-menu-conn-dot" class="menu-conn-dot conn-connected" aria-hidden="true"></span>
+              <span aria-hidden="true">☰</span>
+            </button>
+          </div>
+        </header>
+
+        <!-- Compact Clue / Approval Strip (shown only when in-app clue or count options are active) -->
+        <section id="clue-bar" class="clue-bar hidden" aria-live="polite" aria-label="Ledtråd">
+          <form id="clue-submit-form" class="clue-submit-form hidden">
+            <input
+              id="input-clue-word"
+              type="text"
+              class="clue-word-input"
+              placeholder="Skriv ledtråd..."
+              maxlength="40"
+              autocomplete="off"
+              enterkeyhint="send"
+            >
+            <label id="clue-count-wrap" class="clue-count-wrap">
+              <span class="clue-count-label">Ord:</span>
+              <input
+                id="input-clue-count"
+                type="number"
+                class="clue-count-input"
+                min="1"
+                max="25"
+                value="1"
+              >
+            </label>
+            <button type="submit" id="btn-submit-clue" class="btn btn-primary btn-xs">
+              Skicka ledtråd
+            </button>
+          </form>
+          <div id="clue-status-area" class="clue-status-area hidden"></div>
+        </section>
+
+        <!-- 5x5 Word Board (fills all remaining viewport space) -->
+        <section class="board-section" aria-label="Spelplan med 25 ord">
+          <div id="board" class="board" role="grid" aria-label="Ordbrickor"></div>
+        </section>
+
+        <!-- Floating Dev-only Role Switcher (0px layout height) -->
+        <div id="dev-bar" class="dev-popover hidden" aria-label="Dev-läge rollväxlare">
+          <div class="dev-popover-head">
+            <span class="dev-pill">DEV</span>
+            <button type="button" id="btn-dev-close" class="icon-close icon-close-sm" aria-label="Stäng">✕</button>
+          </div>
+          <div id="dev-bar-buttons" class="dev-bar-buttons"></div>
+        </div>
+      </div>
+    </main>
+
+    <!-- ========================================================= -->
+    <!-- MODALS                                                    -->
+    <!-- ========================================================= -->
+    <!-- Game Menu Overlay (contains everything outside the board) -->
+    <div id="modal-game-menu" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Spelmeny">
+      <div class="modal-card modal-card-menu">
+        <div class="modal-header">
+          <div class="menu-header-left">
+            <button
+              type="button"
+              id="btn-game-copy-link"
+              class="room-chip"
+              title="Kopiera inbjudningslänk"
+            >
+              <span class="room-chip-label">Rum</span>
+              <strong id="game-room-code" class="room-chip-code">----</strong>
+              <span id="game-copy-feedback" class="room-chip-icon" aria-hidden="true">⎘</span>
+            </button>
+            <button type="button" id="btn-game-leave" class="btn btn-ghost-danger btn-xs">
+              Lämna rum
+            </button>
+            <span id="game-conn-pill" class="conn-pill conn-connected">
+              <span class="conn-dot"></span>
+              <span class="conn-text">Ansluten</span>
+            </span>
+          </div>
+          <button type="button" id="btn-close-game-menu" class="icon-close" aria-label="Stäng">✕</button>
+        </div>
+
+        <div class="modal-body menu-body">
+          <!-- Last Event -->
+          <div id="last-event-bar" class="last-event-bar hidden" role="status" aria-live="polite">
+            <span id="last-event-swatch" class="event-swatch hidden" aria-hidden="true"></span>
+            <span id="last-event-text" class="last-event-text"></span>
+          </div>
+
+          <!-- Players grouped by team -->
+          <div id="drawer-teams" class="drawer-teams"></div>
+
+          <!-- Quick mid-game role switcher -->
+          <div id="drawer-role-actions" class="drawer-role-actions"></div>
+
+          <!-- Host Controls -->
+          <div id="drawer-host-controls" class="drawer-host-controls hidden">
+            <span class="host-controls-label">Värdkontroller</span>
+            <div class="host-controls-buttons">
+              <button type="button" id="btn-force-end-turn" class="btn btn-secondary btn-sm">
+                Hoppa över tur
+              </button>
+              <button type="button" id="btn-return-lobby" class="btn btn-ghost-danger btn-sm">
+                Till lobby
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer menu-footer">
+          <button type="button" id="btn-open-rules" class="btn btn-secondary btn-sm">
+            Regler
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Rules Modal -->
+    <div id="modal-rules" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-rules-title">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 id="modal-rules-title" class="modal-title">Regler — Ordspel</h2>
+          <button type="button" id="btn-close-rules" class="icon-close" aria-label="Stäng">✕</button>
+        </div>
+        <div class="modal-body rules-body">
+          <p>
+            På spelplanen ligger <strong>25 ord</strong>. Varje lag har <strong>lagledare</strong> (som ser alla färger) och <strong>spelare</strong> (som klickar på orden).
+          </p>
+          <ul class="rules-list">
+            <li>
+              <strong>Ge ledtråd muntligt:</strong> Lagledaren säger <em>ett</em> ord (ej på spelplanen) och hur många ord ledtråden gäller.
+            </li>
+            <li>
+              <strong>Välj er egen färg:</strong> Lagets spelare klickar på ord ett i taget. Rätt färg låter er fortsätta eller avsluta turen — annan färg avslutar turen direkt. Blått lag börjar, och först till alla sina ord vinner.
+            </li>
+            <li>
+              <strong>Undvik svart:</strong> Det <strong>svarta ordet</strong> slår ut ert lag direkt.
+            </li>
+          </ul>
+          <p id="modal-word-count" class="rules-meta"></p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" id="btn-close-rules-ok" class="btn btn-primary btn-sm">Stäng</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Confirm Modal (for Host Return to Lobby during active game) -->
+    <div id="modal-confirm" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-confirm-title">
+      <div class="modal-card modal-card-sm">
+        <div class="modal-header">
+          <h2 id="modal-confirm-title" class="modal-title">Bekräfta</h2>
+          <button type="button" id="btn-confirm-close" class="icon-close" aria-label="Stäng">✕</button>
+        </div>
+        <div class="modal-body">
+          <p id="modal-confirm-message" class="confirm-message"></p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" id="btn-confirm-cancel" class="btn btn-secondary btn-sm">Avbryt</button>
+          <button type="button" id="btn-confirm-ok" class="btn btn-danger btn-sm">Bekräfta</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>
