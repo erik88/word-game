@@ -91,25 +91,15 @@ pub struct RoomManager {
     words: Arc<Vec<String>>,
     rooms: RwLock<HashMap<String, Arc<Mutex<RoomEntry>>>>,
     next_conn_id: AtomicU64,
-    dev_mode: bool,
 }
 
 impl RoomManager {
     pub fn new(words: Vec<String>) -> Self {
-        Self::with_dev_mode(words, false)
-    }
-
-    pub fn with_dev_mode(words: Vec<String>, dev_mode: bool) -> Self {
         Self {
             words: Arc::new(words),
             rooms: RwLock::new(HashMap::new()),
             next_conn_id: AtomicU64::new(1),
-            dev_mode,
         }
-    }
-
-    pub fn is_dev_mode(&self) -> bool {
-        self.dev_mode
     }
 
     pub fn word_pool_size(&self) -> usize {
@@ -148,7 +138,6 @@ impl RoomManager {
             options,
             Arc::clone(&self.words),
         )?;
-        let room = room.with_dev_mode(self.dev_mode);
 
         let conn_id = self.next_conn_id.fetch_add(1, Ordering::Relaxed);
         let (tx, rx) = mpsc::unbounded_channel();

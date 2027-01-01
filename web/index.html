@@ -49,58 +49,15 @@
             >
           </div>
 
-          <!-- Mode Tabs -->
-          <div class="segmented-tabs" role="tablist" aria-label="Skapa eller gå med i rum">
-            <button
-              type="button"
-              id="tab-create"
-              class="seg-tab is-active"
-              role="tab"
-              aria-selected="true"
-              aria-controls="panel-create"
-            >
+          <!-- Primary Actions -->
+          <div class="landing-actions">
+            <button type="button" id="btn-create-room" class="btn btn-primary btn-lg">
               Skapa rum
             </button>
-            <button
-              type="button"
-              id="tab-join"
-              class="seg-tab"
-              role="tab"
-              aria-selected="false"
-              aria-controls="panel-join"
-            >
+            <button type="button" id="btn-open-join" class="btn btn-secondary btn-lg">
               Gå med i rum
             </button>
           </div>
-
-          <!-- Create Panel -->
-          <form id="panel-create" class="tab-panel" role="tabpanel" aria-labelledby="tab-create">
-            <button type="submit" id="btn-create-room" class="btn btn-primary btn-lg btn-block">
-              Skapa nytt rum
-            </button>
-          </form>
-
-          <!-- Join Panel -->
-          <form id="panel-join" class="tab-panel hidden" role="tabpanel" aria-labelledby="tab-join">
-            <div class="field-group">
-              <label for="input-room-code" class="field-label">Rumskod (4 tecken)</label>
-              <input
-                id="input-room-code"
-                type="text"
-                class="text-input code-input"
-                placeholder="ABCD"
-                maxlength="4"
-                autocomplete="off"
-                autocapitalize="characters"
-                spellcheck="false"
-                enterkeyhint="go"
-              >
-            </div>
-
-            <button type="submit" id="btn-join-room" class="btn btn-primary btn-lg btn-block">
-              Gå med
-            </button>
-          </form>
         </section>
 
         <!-- Rules Accordion -->
@@ -289,16 +246,6 @@
             <div id="turn-banner-actions" class="game-bar-actions"></div>
             <button
               type="button"
-              id="btn-dev-toggle"
-              class="game-bar-dev-btn hidden"
-              title="Växla lag/roll (DEV)"
-              aria-expanded="false"
-              aria-controls="dev-bar"
-            >
-              DEV
-            </button>
-            <button
-              type="button"
               id="btn-open-game-menu"
               class="game-bar-menu-btn"
               title="Meny, spelare och inställningar"
@@ -344,21 +291,40 @@
         <section class="board-section" aria-label="Spelplan med 25 ord">
           <div id="board" class="board" role="grid" aria-label="Ordbrickor"></div>
         </section>
-
-        <!-- Floating Dev-only Role Switcher (0px layout height) -->
-        <div id="dev-bar" class="dev-popover hidden" aria-label="Dev-läge rollväxlare">
-          <div class="dev-popover-head">
-            <span class="dev-pill">DEV</span>
-            <button type="button" id="btn-dev-close" class="icon-close icon-close-sm" aria-label="Stäng">✕</button>
-          </div>
-          <div id="dev-bar-buttons" class="dev-bar-buttons"></div>
-        </div>
       </div>
     </main>
 
     <!-- ========================================================= -->
     <!-- MODALS                                                    -->
     <!-- ========================================================= -->
+    <!-- Join Room Modal -->
+    <div id="modal-join-room" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Gå med i rum">
+      <div class="modal-card modal-card-sm">
+        <form id="form-join-room">
+          <div class="modal-body">
+            <div class="field-group field-group-tight">
+              <label for="input-room-code" class="field-label">Rumskod (4 tecken)</label>
+              <input
+                id="input-room-code"
+                type="text"
+                class="text-input code-input"
+                placeholder="ABCD"
+                maxlength="4"
+                autocomplete="off"
+                autocapitalize="characters"
+                spellcheck="false"
+                enterkeyhint="go"
+              >
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" id="btn-join-cancel" class="btn btn-secondary btn-sm">Avbryt</button>
+            <button type="submit" id="btn-join-room" class="btn btn-primary btn-sm">Gå med</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
     <!-- Game Menu Overlay (contains everything outside the board) -->
     <div id="modal-game-menu" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Spelmeny">
       <div class="modal-card modal-card-menu">

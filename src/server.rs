@@ -28,12 +28,8 @@ pub struct AppState {
 
 impl AppState {
     pub fn new(words: Vec<String>) -> Self {
-        Self::with_dev_mode(words, false)
-    }
-
-    pub fn with_dev_mode(words: Vec<String>, dev_mode: bool) -> Self {
         Self {
-            rooms: RoomManager::with_dev_mode(words, dev_mode),
+            rooms: RoomManager::new(words),
         }
     }
 }
@@ -43,7 +39,6 @@ struct HealthResponse {
     status: &'static str,
     rooms: usize,
     words: usize,
-    dev_mode: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -66,61 +61,24 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .with_state(state)
 }
 
-fn serve_asset(
-    dev_mode: bool,
-    disk_path: &str,
-    embedded: &'static str,
-    content_type: &'static str,
-) -> Response {
-    if dev_mode {
-        let body = std::fs::read_to_string(disk_path).unwrap_or_else(|_| embedded.to_owned());
-        return (
-            [
-                (header::CONTENT_TYPE, content_type),
-                (header::CACHE_CONTROL, "no-store"),
-            ],
-            body,
-        )
-            .into_response();
-    }
-
-    ([(header::CONTENT_TYPE, content_type)], embedded).into_response()
+async fn index_handler() -> Response {
+    ([(header::CONTENT_TYPE, "text/html; charset=utf-8")], INDEX_HTML).into_response()
 }
 
-async fn index_handler(State(state): State<Arc<AppState>>) -> Response {
-    serve_asset(
-        state.rooms.is_dev_mode(),
-        "web/index.html",
-        INDEX_HTML,
-        "text/html; charset=utf-8",
-    )
+async fn words_page_handler() -> Response {
+    ([(header::CONTENT_TYPE, "text/html; charset=utf-8")], WORDS_HTML).into_response()
 }
 
-async fn words_page_handler(State(state): State<Arc<AppState>>) -> Response {
-    serve_asset(
-        state.rooms.is_dev_mode(),
-        "web/words.html",
-        WORDS_HTML,
-        "text/html; charset=utf-8",
-    )
+async fn style_handler() -> Response {
+    ([(header::CONTENT_TYPE, "text/css; charset=utf-8")], STYLE_CSS).into_response()
 }
 
-async fn style_handler(State(state): State<Arc<AppState>>) -> Response {
-    serve_asset(
-        state.rooms.is_dev_mode(),
-        "web/style.css",
-        STYLE_CSS,
-        "text/css; charset=utf-8",
-    )
-}
-
-async fn app_js_handler(State(state): State<Arc<AppState>>) -> Response {
-    serve_asset(
-        state.rooms.is_dev_mode(),
-        "web/app.js",
+async fn app_js_handler() -> Response {
+    (
+        [(header::CONTENT_TYPE, "application/javascript; charset=utf-8")],
         APP_JS,
-        "application/javascript; charset=utf-8",
     )
+        .into_response()
 }
 
 async fn health_handler(State(state): State<Arc<AppState>>) -> Json<HealthResponse> {
@@ -128,7 +86,6 @@ async fn health_handler(State(state): State<Arc<AppState>>) -> Json<HealthRespon
         status: "ok",
         rooms: state.rooms.room_count().await,
         words: state.rooms.word_pool_size(),
-        dev_mode: state.rooms.is_dev_mode(),
     })
 }
 

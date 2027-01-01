@@ -188,3 +188,8 @@ tom
 rom
 tryck
 lätt
+tillstånd
+permission
+svan
+stråk
+lever

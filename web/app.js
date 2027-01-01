@@ -63,8 +63,6 @@
     pongWatchdogTimer: null,
     lastMessageAt: 0,
 
-    activeTab: "create", // "create" | "join"
-
     currentRoomCode: null,
     currentName: "",
     pendingIntent: null, // { type: "create" | "join", ... }
@@ -114,11 +112,11 @@
     landingReconnecting: document.getElementById("landing-reconnecting"),
     landingReconnectingText: document.getElementById("landing-reconnecting-text"),
     inputName: document.getElementById("input-name"),
-    tabCreate: document.getElementById("tab-create"),
-    tabJoin: document.getElementById("tab-join"),
-    panelCreate: document.getElementById("panel-create"),
-    panelJoin: document.getElementById("panel-join"),
     btnCreateRoom: document.getElementById("btn-create-room"),
+    btnOpenJoin: document.getElementById("btn-open-join"),
+    modalJoinRoom: document.getElementById("modal-join-room"),
+    formJoinRoom: document.getElementById("form-join-room"),
+    btnJoinCancel: document.getElementById("btn-join-cancel"),
     inputRoomCode: document.getElementById("input-room-code"),
     btnJoinRoom: document.getElementById("btn-join-room"),
     landingWordCount: document.getElementById("landing-word-count"),
@@ -181,10 +179,6 @@
     lastEventText: document.getElementById("last-event-text"),
 
     board: document.getElementById("board"),
-    btnDevToggle: document.getElementById("btn-dev-toggle"),
-    btnDevClose: document.getElementById("btn-dev-close"),
-    devBar: document.getElementById("dev-bar"),
-    devBarButtons: document.getElementById("dev-bar-buttons"),
 
     drawerTeams: document.getElementById("drawer-teams"),
     drawerRoleActions: document.getElementById("drawer-role-actions"),
@@ -662,6 +656,7 @@
         state.currentName = nameToSave;
         state.pendingIntent = null;
         setLandingBusy(false);
+        closeJoinModal();
         dom.landingReconnecting.classList.add("hidden");
 
         saveRoomSession(roomCode, {
@@ -677,6 +672,7 @@
       case "room_state": {
         state.pendingIntent = null;
         setLandingBusy(false);
+        closeJoinModal();
         dom.landingReconnecting.classList.add("hidden");
         clearPendingReveal();
 
@@ -729,14 +725,18 @@
           }
 
           if (wasPending.isAutoReconnect) {
-            switchLandingTab("join");
             if (isRoomMissing) {
               dom.inputRoomCode.value = "";
               setBrowserUrl("/");
+              dom.inputName.focus();
             } else {
               dom.inputRoomCode.value = wasPending.room_code;
+              if (dom.inputName.value.trim()) {
+                openJoinModal();
+              } else {
+                dom.inputName.focus();
+              }
             }
-            dom.inputName.focus();
           }
 
           if (!state.currentRoomCode && !state.pendingIntent) {
@@ -826,24 +826,25 @@
   // Landing View Helpers
   // =========================================================================
 
-  function switchLandingTab(tab) {
-    state.activeTab = tab;
-    const isCreate = tab === "create";
+  function openJoinModal() {
+    dom.modalJoinRoom.classList.remove("hidden");
+    window.requestAnimationFrame(() => {
+      dom.inputRoomCode.focus();
+      dom.inputRoomCode.select();
+    });
+  }
 
-    dom.tabCreate.classList.toggle("is-active", isCreate);
-    dom.tabCreate.setAttribute("aria-selected", String(isCreate));
-    dom.panelCreate.classList.toggle("hidden", !isCreate);
-
-    dom.tabJoin.classList.toggle("is-active", !isCreate);
-    dom.tabJoin.setAttribute("aria-selected", String(!isCreate));
-    dom.panelJoin.classList.toggle("hidden", isCreate);
+  function closeJoinModal() {
+    dom.modalJoinRoom.classList.add("hidden");
   }
 
   function setLandingBusy(busy) {
+    const intentType = state.pendingIntent ? state.pendingIntent.type : null;
     dom.btnCreateRoom.disabled = busy;
+    dom.btnOpenJoin.disabled = busy;
     dom.btnJoinRoom.disabled = busy;
-    dom.btnCreateRoom.textContent = busy && state.activeTab === "create" ? "Skapar rum..." : "Skapa nytt rum";
-    dom.btnJoinRoom.textContent = busy && state.activeTab === "join" ? "Ansluter..." : "Gå med";
+    dom.btnCreateRoom.textContent = busy && intentType === "create" ? "Skapar rum..." : "Skapa rum";
+    dom.btnJoinRoom.textContent = busy && intentType === "join" ? "Ansluter..." : "Gå med";
   }
 
   function submitCreateRoom(evt) {
@@ -868,18 +869,19 @@
 
   function submitJoinRoom(evt) {
     if (evt) evt.preventDefault();
-    const name = dom.inputName.value.trim();
-    if (!name) {
-      showToast("Skriv in ditt namn först.", "error");
-      dom.inputName.focus();
-      return;
-    }
-
     const code = normalizeRoomCode(dom.inputRoomCode.value);
     dom.inputRoomCode.value = code;
     if (code.length < 4) {
       showToast("Ange en rumskod med 4 tecken.", "error");
       dom.inputRoomCode.focus();
+      return;
+    }
+
+    const name = dom.inputName.value.trim();
+    if (!name) {
+      closeJoinModal();
+      showToast("Skriv in ditt namn först.", "error");
+      dom.inputName.focus();
       return;
     }
 
@@ -1016,51 +1018,40 @@
     const opts = snap.options || {};
     const requiresSpymasters = Boolean(opts.written_clues || opts.clue_count_in_app);
     dom.lobbyStartHints.replaceChildren();
-    if (snap.dev_mode) {
+    if (missingOperatives.length > 0) {
       dom.lobbyStartHints.appendChild(
         el(
           "div",
-          "hint-soft",
-          "DEV-läge: du kan starta spelet ensam och växla lag/roll fritt under omgången."
+          "hint-blocking",
+          `Varje lag behöver minst en spelare innan spelet kan starta (saknas i ${missingOperatives.join(", ")}).`
         )
       );
-    } else {
-      if (missingOperatives.length > 0) {
+    }
+    if (missingSpymasters.length > 0) {
+      if (requiresSpymasters) {
         dom.lobbyStartHints.appendChild(
           el(
             "div",
             "hint-blocking",
-            `Varje lag behöver minst en spelare innan spelet kan starta (saknas i ${missingOperatives.join(", ")}).`
+            `Varje lag behöver minst en lagledare när ledtrådar ges i appen (saknas i ${missingSpymasters.join(", ")}).`
+          )
+        );
+      } else {
+        dom.lobbyStartHints.appendChild(
+          el(
+            "div",
+            "hint-soft",
+            `Tips: ${missingSpymasters.join(", ")} saknar lagledare — ni kan ändå starta och utse lagledare senare.`
           )
         );
       }
-      if (missingSpymasters.length > 0) {
-        if (requiresSpymasters) {
-          dom.lobbyStartHints.appendChild(
-            el(
-              "div",
-              "hint-blocking",
-              `Varje lag behöver minst en lagledare när ledtrådar ges i appen (saknas i ${missingSpymasters.join(", ")}).`
-            )
-          );
-        } else {
-          dom.lobbyStartHints.appendChild(
-            el(
-              "div",
-              "hint-soft",
-              `Tips: ${missingSpymasters.join(", ")} saknar lagledare — ni kan ändå starta och utse lagledare senare.`
-            )
-          );
-        }
-      }
-      if (missingOperatives.length === 0 && missingSpymasters.length === 0) {
-        dom.lobbyStartHints.appendChild(el("div", "hint-ready", "Alla lag är redo! Klar att börja."));
-      }
+    }
+    if (missingOperatives.length === 0 && missingSpymasters.length === 0) {
+      dom.lobbyStartHints.appendChild(el("div", "hint-ready", "Alla lag är redo! Klar att börja."));
     }
 
     const startBlocked =
-      !snap.dev_mode &&
-      (missingOperatives.length > 0 || (requiresSpymasters && missingSpymasters.length > 0));
+      missingOperatives.length > 0 || (requiresSpymasters && missingSpymasters.length > 0);
 
     if (isHost) {
       dom.btnStartGame.classList.remove("hidden");
@@ -1265,9 +1256,6 @@
     // 5×5 Word Grid
     renderBoard(snap, isSpymaster, isFinished, isNewRound);
 
-    // Dev-only quick switcher popover
-    renderDevBar(snap, you, teams);
-
     // Game Menu Overlay content (Players, Roles, Host controls)
     renderGameDrawer(snap, you, isHost, isFinished, teams);
   }
@@ -1355,46 +1343,6 @@
         hideTeamIntroPopup();
       }, 220);
     }, 3500);
-  }
-
-  function renderDevBar(snap, you, teams) {
-    if (!snap.dev_mode) {
-      dom.btnDevToggle.classList.add("hidden");
-      closeDevPopover();
-      return;
-    }
-    dom.btnDevToggle.classList.remove("hidden");
-    dom.devBarButtons.replaceChildren();
-
-    const options = [];
-    for (const teamId of teams) {
-      const short = TEAM_META[teamId].short;
-      options.push({ team: teamId, role: "operative", label: `${short} spelare` });
-      options.push({ team: teamId, role: "spymaster", label: `${short} ledare` });
-    }
-    options.push({ team: null, role: "operative", label: "Åskådare" });
-
-    for (const opt of options) {
-      const isActive = Boolean(
-        you &&
-          you.team === opt.team &&
-          (opt.team === null || you.role === opt.role)
-      );
-      const cls = [
-        "dev-switch-btn",
-        opt.team ? `team-${opt.team}` : "team-none",
-        isActive ? "is-active" : "",
-      ]
-        .filter(Boolean)
-        .join(" ");
-      const btn = el("button", cls, opt.label);
-      btn.type = "button";
-      btn.disabled = isActive;
-      btn.addEventListener("click", () => {
-        sendWs({ type: "set_assignment", team: opt.team, role: opt.role });
-      });
-      dom.devBarButtons.appendChild(btn);
-    }
   }
 
   function renderScoreboard(snap, teams) {
@@ -2084,22 +2032,11 @@
   // =========================================================================
 
   function openGameMenuModal() {
-    closeDevPopover();
     dom.modalGameMenu.classList.remove("hidden");
   }
 
   function closeGameMenuModal() {
     dom.modalGameMenu.classList.add("hidden");
-  }
-
-  function toggleDevPopover() {
-    const isHidden = dom.devBar.classList.toggle("hidden");
-    dom.btnDevToggle.setAttribute("aria-expanded", String(!isHidden));
-  }
-
-  function closeDevPopover() {
-    dom.devBar.classList.add("hidden");
-    dom.btnDevToggle.setAttribute("aria-expanded", "false");
   }
 
   function openRulesModal() {
@@ -2128,10 +2065,10 @@
   }
 
   function closeAllModals() {
+    closeJoinModal();
     closeGameMenuModal();
     closeRulesModal();
     closeConfirmModal();
-    closeDevPopover();
   }
 
   // =========================================================================
@@ -2178,25 +2115,21 @@
     dom.inputName.addEventListener("keydown", (evt) => {
       if (evt.key === "Enter") {
         evt.preventDefault();
-        if (state.activeTab === "create") {
-          submitCreateRoom();
+        if (normalizeRoomCode(dom.inputRoomCode.value).length === 4) {
+          submitJoinRoom();
         } else {
-          if (normalizeRoomCode(dom.inputRoomCode.value).length === 4) {
-            submitJoinRoom();
-          } else {
-            dom.inputRoomCode.focus();
-          }
+          submitCreateRoom();
         }
       }
     });
 
-    // Landing Tabs
-    dom.tabCreate.addEventListener("click", () => switchLandingTab("create"));
-    dom.tabJoin.addEventListener("click", () => {
-      switchLandingTab("join");
-      if (dom.inputName.value.trim()) {
-        dom.inputRoomCode.focus();
-      }
+    // Landing Action Buttons & Join Modal
+    dom.btnCreateRoom.addEventListener("click", submitCreateRoom);
+    dom.btnOpenJoin.addEventListener("click", openJoinModal);
+    dom.formJoinRoom.addEventListener("submit", submitJoinRoom);
+    dom.btnJoinCancel.addEventListener("click", closeJoinModal);
+    dom.modalJoinRoom.addEventListener("click", (evt) => {
+      if (evt.target === dom.modalJoinRoom) closeJoinModal();
     });
 
     // Room code input auto-uppercase & sanitize
@@ -2206,10 +2139,6 @@
         dom.inputRoomCode.value = cleaned;
       }
     });
-
-    // Form submissions
-    dom.panelCreate.addEventListener("submit", submitCreateRoom);
-    dom.panelJoin.addEventListener("submit", submitJoinRoom);
 
     // Lobby host options
     dom.lobbyOptWrittenClues.addEventListener("change", sendLobbyOptionsUpdate);
@@ -2287,9 +2216,6 @@
     dom.modalGameMenu.addEventListener("click", (evt) => {
       if (evt.target === dom.modalGameMenu) closeGameMenuModal();
     });
-
-    dom.btnDevToggle.addEventListener("click", toggleDevPopover);
-    dom.btnDevClose.addEventListener("click", closeDevPopover);
 
     dom.btnOpenRules.addEventListener("click", openRulesModal);
     dom.btnGameLeave.addEventListener("click", () => {
@@ -2375,7 +2301,6 @@
         const nameToUse = savedSession.name || savedName || "Spelare";
         if (!dom.inputName.value) dom.inputName.value = nameToUse;
         state.currentName = nameToUse;
-        switchLandingTab("join");
         dom.landingReconnectingText.textContent = `Återansluter till rum ${urlCode}...`;
         dom.landingReconnecting.classList.remove("hidden");
 
@@ -2388,9 +2313,11 @@
         };
         setLandingBusy(true);
         connectWebSocket(false);
+      } else if (savedName) {
+        // Returning player opening an invite link: open join popup with prefilled code
+        openJoinModal();
       } else {
-        // New player opening an invite link: prefill code, switch to Join tab, focus Name
-        switchLandingTab("join");
+        // New player opening an invite link: prefill code, focus Name
         window.requestAnimationFrame(() => {
           dom.inputName.focus();
         });

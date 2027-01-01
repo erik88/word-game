@@ -34,15 +34,11 @@ cargo run
 | `--words <PATH>` | `WORDS_FILE` | *(inbyggd lista)* | Sökväg till egen ordlista |
 | `--empty-room-ttl-secs <N>` | `EMPTY_ROOM_TTL_SECS` | `900` (15 min) | Sekunder innan tomt rum tas bort |
 | `--inactive-room-ttl-secs <N>` | `INACTIVE_ROOM_TTL_SECS` | `14400` (4 tim) | Sekunder innan inaktivt rum tas bort |
-| `--dev` | `DEV_MODE` | `false` | Utvecklarläge: starta ensam, byt lag/roll fritt under spel och ladda `web/` direkt från disk |
 | — | `RUST_LOG` | `info` | Loggnivå (t.ex. `info`, `debug`) |
 
 Exempel:
 
 ```bash
-# Snabb lokal testning i en enda webbläsare (med live-omladdning av web/):
-cargo run -- --dev
-
 # Med anpassad port och egen ordlista:
 cargo run -- --bind 127.0.0.1:8080 --words ./mina_ord.txt
 ```

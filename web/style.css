@@ -753,37 +753,21 @@ summary:focus-visible {
   padding: 1.25rem;
 }
 
-/* Segmented Tabs */
-.segmented-tabs {
+/* Landing Action Buttons */
+.landing-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 4px;
-  padding: 4px;
-  background: var(--bg-subtle);
-  border-radius: var(--radius-md);
-  margin-bottom: 1.15rem;
+  gap: 0.65rem;
 }
 
-.seg-tab {
-  border: none;
-  background: transparent;
-  padding: 0.6rem 0.75rem;
-  border-radius: 9px;
-  font-size: 0.92rem;
-  font-weight: 600;
-  color: var(--text-muted);
-  cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+@media (max-width: 399px) {
+  .landing-actions {
+    grid-template-columns: 1fr;
+  }
 }
 
-.seg-tab.is-active {
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: var(--shadow-xs);
-}
-
-.seg-tab:hover:not(.is-active) {
-  color: var(--text);
+.field-group-tight {
+  margin-bottom: 0;
 }
 
 /* Room Options (Landing Create Form & Lobby) */
@@ -1830,24 +1814,6 @@ details[open] > summary .rules-chevron {
   gap: 0.3rem;
 }
 
-.game-bar-dev-btn {
-  border: none;
-  border-radius: 5px;
-  padding: 0.22rem 0.44rem;
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  font-weight: 800;
-  letter-spacing: 0.05em;
-  background: #f59e0b;
-  color: #1c1917;
-  cursor: pointer;
-  line-height: 1.1;
-}
-
-.game-bar-dev-btn:hover {
-  background: #fbbf24;
-}
-
 .game-bar-menu-btn {
   position: relative;
   display: inline-flex;
@@ -2136,82 +2102,6 @@ details[open] > summary .rules-chevron {
   0% { transform: scale(0.96); }
   100% { transform: scale(1); }
 }
-
-/* ==========================================================================
-   Floating Dev-Only Role Switcher Popover (0px layout height)
-   ========================================================================== */
-
-.dev-popover {
-  position: fixed;
-  top: 44px;
-  right: 8px;
-  z-index: 900;
-  max-width: min(360px, calc(100vw - 16px));
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-  padding: 0.45rem 0.55rem;
-  border-radius: 10px;
-  background: #fffbeb;
-  border: 1.5px solid #d97706;
-  box-shadow: var(--shadow-lg);
-}
-
-.dev-popover-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-}
-
-.icon-close-sm {
-  width: 24px;
-  height: 24px;
-  font-size: 0.85rem;
-}
-
-.dev-pill {
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  padding: 0.14rem 0.4rem;
-  border-radius: 4px;
-  background: #d97706;
-  color: #ffffff;
-}
-
-.dev-bar-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.28rem;
-}
-
-.dev-switch-btn {
-  border: 1px solid rgba(28, 25, 23, 0.18);
-  background: #ffffff;
-  color: var(--text);
-  border-radius: 6px;
-  padding: 0.24rem 0.52rem;
-  font-size: 0.76rem;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.dev-switch-btn:hover:not(:disabled) {
-  background: var(--bg-subtle);
-}
-
-.dev-switch-btn.is-active {
-  cursor: default;
-  color: #ffffff;
-  border-color: transparent;
-}
-
-.dev-switch-btn.is-active.team-blue { background: var(--blue); }
-.dev-switch-btn.is-active.team-red { background: var(--red); }
-.dev-switch-btn.is-active.team-green { background: var(--green); }
-.dev-switch-btn.is-active.team-none { background: #57534e; }
 
 /* ==========================================================================
    Game Menu Overlay (Players, Roles, Host Controls, Room Info)

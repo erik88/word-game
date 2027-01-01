@@ -212,8 +212,6 @@ pub struct RoomSnapshot {
     pub can_approve_clue: bool,
     pub turn_remaining_ms: Option<u64>,
     pub turn_timer_paused: bool,
-    #[serde(default)]
-    pub dev_mode: bool,
 }
 
 /// Messages sent from WebSocket client to server.

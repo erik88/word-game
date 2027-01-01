@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use clap::Parser;
 use tokio::net::TcpListener;
-use tracing::{error, info, warn};
+use tracing::{error, info};
 use tracing_subscriber::EnvFilter;
 
 use ordspel::words::load_words;
@@ -31,10 +31,6 @@ struct Cli {
     /// Seconds before an inactive room is removed.
     #[arg(long, env = "INACTIVE_ROOM_TTL_SECS", default_value_t = 14_400)]
     inactive_room_ttl_secs: u64,
-
-    /// Enable development mode (solo start, free mid-game role/team switching, live web/ assets).
-    #[arg(long, env = "DEV_MODE", default_value_t = false)]
-    dev: bool,
 }
 
 #[tokio::main]
@@ -56,10 +52,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
 
     let word_count = word_list.len();
-    let state = Arc::new(AppState::with_dev_mode(word_list, cli.dev));
-    if cli.dev {
-        warn!("DEV mode enabled: solo start, free mid-game role switching, and live web/ reload active");
-    }
+    let state = Arc::new(AppState::new(word_list));
 
     let empty_ttl = Duration::from_secs(cli.empty_room_ttl_secs);
     let inactive_ttl = Duration::from_secs(cli.inactive_room_ttl_secs);
@@ -91,7 +84,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     info!(
         addr = %local_addr,
         words = word_count,
-        dev_mode = cli.dev,
         empty_room_ttl_secs = cli.empty_room_ttl_secs,
         inactive_room_ttl_secs = cli.inactive_room_ttl_secs,
         "Ordspel server listening"

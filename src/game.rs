@@ -110,7 +110,6 @@ pub struct Room {
     pub last_event: Option<GameEvent>,
     pub last_activity: Instant,
     pub empty_since: Option<Instant>,
-    pub dev_mode: bool,
     word_pool: Arc<Vec<String>>,
     word_deck: Vec<String>,
     next_player_number: u32,
@@ -166,7 +165,6 @@ impl Room {
             last_event: None,
             last_activity: now,
             empty_since: None,
-            dev_mode: false,
             word_pool,
             word_deck: Vec::new(),
             next_player_number: 1,
@@ -181,11 +179,6 @@ impl Room {
         });
 
         Ok((room, join))
-    }
-
-    pub fn with_dev_mode(mut self, enabled: bool) -> Self {
-        self.dev_mode = enabled;
-        self
     }
 
     /// Joins an existing player by reconnect token, or adds a new player to the room.
@@ -422,7 +415,6 @@ impl Room {
 
         let phase = self.phase;
         let round = self.round;
-        let dev_mode = self.dev_mode;
         let eliminated_teams = self.eliminated_teams.clone();
 
         let player = self.find_player_mut(player_id)?;
@@ -433,41 +425,39 @@ impl Room {
                 player.role = normalized_role;
             }
             Phase::Playing => {
-                if !dev_mode {
-                    if player.seen_spymaster_round == Some(round)
-                        && team.is_some()
-                        && normalized_role == Role::Operative
-                    {
-                        return Err(GameError::new(
-                            "spymaster_locked",
-                            "Du har redan sett lagledarkartan denna omgång.",
-                        ));
-                    }
+                if player.seen_spymaster_round == Some(round)
+                    && team.is_some()
+                    && normalized_role == Role::Operative
+                {
+                    return Err(GameError::new(
+                        "spymaster_locked",
+                        "Du har redan sett lagledarkartan denna omgång.",
+                    ));
+                }
 
-                    if let (Some(current_team), Some(target_team)) = (player.team, team)
-                        && current_team != target_team
-                    {
-                        return Err(GameError::new(
-                            "team_change_locked",
-                            "Du kan inte byta lag under pågående omgång.",
-                        ));
-                    }
+                if let (Some(current_team), Some(target_team)) = (player.team, team)
+                    && current_team != target_team
+                {
+                    return Err(GameError::new(
+                        "team_change_locked",
+                        "Du kan inte byta lag under pågående omgång.",
+                    ));
+                }
 
-                    if player.team.is_none()
-                        && let Some(target_team) = team
-                        && eliminated_teams.contains(&target_team)
-                    {
-                        return Err(GameError::new(
-                            "team_eliminated",
-                            "Det laget är utslaget denna omgång.",
-                        ));
-                    }
+                if player.team.is_none()
+                    && let Some(target_team) = team
+                    && eliminated_teams.contains(&target_team)
+                {
+                    return Err(GameError::new(
+                        "team_eliminated",
+                        "Det laget är utslaget denna omgång.",
+                    ));
                 }
 
                 player.team = team;
                 player.role = normalized_role;
 
-                if !dev_mode && team.is_some() && normalized_role == Role::Spymaster {
+                if team.is_some() && normalized_role == Role::Spymaster {
                     player.seen_spymaster_round = Some(round);
                 }
             }
@@ -490,44 +480,33 @@ impl Room {
             return Err(GameError::new("invalid_phase", "Omgången pågår redan."));
         }
 
-        if self.dev_mode {
-            // In dev mode, allow solo start and auto-place an unassigned host as Blue Operative
-            // so a single browser tab lands directly on an active, clickable board.
-            if let Some(host) = self.players.iter_mut().find(|p| p.id == player_id)
-                && host.team.is_none()
-            {
-                host.team = Some(Team::Blue);
-                host.role = Role::Operative;
+        for team in self.participating_teams() {
+            let has_operative = self
+                .players
+                .iter()
+                .any(|p| p.team == Some(team) && p.role == Role::Operative);
+            if !has_operative {
+                return Err(GameError::new(
+                    "missing_operative",
+                    format!(
+                        "{} behöver minst en spelare för att starta.",
+                        team.team_label_sv()
+                    ),
+                ));
             }
-        } else {
-            for team in self.participating_teams() {
-                let has_operative = self
+            if self.options.requires_in_app_clue() {
+                let has_spymaster = self
                     .players
                     .iter()
-                    .any(|p| p.team == Some(team) && p.role == Role::Operative);
-                if !has_operative {
+                    .any(|p| p.team == Some(team) && p.role == Role::Spymaster);
+                if !has_spymaster {
                     return Err(GameError::new(
-                        "missing_operative",
+                        "missing_spymaster",
                         format!(
-                            "{} behöver minst en spelare för att starta.",
+                            "{} behöver minst en lagledare när ledtrådar ges i appen.",
                             team.team_label_sv()
                         ),
                     ));
-                }
-                if self.options.requires_in_app_clue() {
-                    let has_spymaster = self
-                        .players
-                        .iter()
-                        .any(|p| p.team == Some(team) && p.role == Role::Spymaster);
-                    if !has_spymaster {
-                        return Err(GameError::new(
-                            "missing_spymaster",
-                            format!(
-                                "{} behöver minst en lagledare när ledtrådar ges i appen.",
-                                team.team_label_sv()
-                            ),
-                        ));
-                    }
                 }
             }
         }
@@ -1319,7 +1298,6 @@ impl Room {
             can_approve_clue,
             turn_remaining_ms,
             turn_timer_paused,
-            dev_mode: self.dev_mode,
         }
     }
 
@@ -1950,34 +1928,6 @@ mod tests {
             round1_words.is_disjoint(&round2_words),
             "consecutive rounds should not repeat words while deck has enough words"
         );
-    }
-
-    #[test]
-    fn dev_mode_allows_solo_start_and_free_mid_round_role_switching() {
-        let (room, host) = Room::new("DEVRM".into(), "Dev", 3, test_pool()).expect("create room");
-        let mut room = room.with_dev_mode(true);
-
-        // Solo unassigned host can start directly and gets placed as Blue Operative
-        room.start_game(&host.player_id).unwrap();
-        let snap = room.snapshot_for(&host.player_id);
-        assert!(snap.dev_mode);
-        assert_eq!(snap.phase, Phase::Playing);
-        assert!(snap.can_click);
-        assert!(snap.board.iter().all(|c| c.color.is_none()));
-
-        // Switch freely to Spymaster mid-round -> sees all colors, cannot click
-        room.set_assignment(&host.player_id, Some(Team::Blue), Role::Spymaster)
-            .unwrap();
-        let spy_snap = room.snapshot_for(&host.player_id);
-        assert!(!spy_snap.can_click);
-        assert!(spy_snap.board.iter().all(|c| c.color.is_some()));
-
-        // Switch back to Red Operative mid-round (normally blocked) -> allowed in dev mode
-        room.set_assignment(&host.player_id, Some(Team::Red), Role::Operative)
-            .unwrap();
-        let red_snap = room.snapshot_for(&host.player_id);
-        assert!(!red_snap.can_click); // Still Blue's turn, so server turn-lock still works!
-        assert!(red_snap.board.iter().all(|c| c.color.is_none()));
     }
 
     #[test]
